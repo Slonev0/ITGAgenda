@@ -151,6 +151,12 @@ private fun Accueil(e: Etat, p: Int, maj: (Etat) -> Unit, poser: () -> Unit) {
             Text("sur ${e.initial(p).fr()} j", fontSize = 13.sp)
         }
     }
+    Text("Année N ($p-${p + 1})", fontWeight = FontWeight.Bold)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf("initial" to e.initial(p), "pris" to e.prisN(p, auj), "à venir" to e.aVenirN(p, auj)).forEach { (t, v) ->
+            Bloc(Modifier.weight(1f)) { Text(v.fr(), fontSize = 26.sp, fontWeight = FontWeight.Bold); Text(t) }
+        }
+    }
     Text("Les jours N-1 sont utilisés en premier.", fontSize = 13.sp)
     Bloc {
         Text("Récupération disponible : ${e.soldeRecup().fr()} j")
@@ -209,8 +215,8 @@ private fun Calendrier(e: Etat, maj: (Etat) -> Unit) {
                 else {
                     val a = debut
                     val choisi = a != null && d >= a && d <= (fin ?: a)
-                    val gratuit = d in conges && e.gratuit(d)
-                    val aConfirmer = d in conges && !gratuit && e.veilleSamediFerie(d)
+                    val gratuit = e.gratuit(d)
+                    val aConfirmer = !gratuit && e.veilleSamediFerie(d)
                     val fond = when {
                         choisi -> Blanc
                         gratuit -> Vert
@@ -253,26 +259,32 @@ private fun Calendrier(e: Etat, maj: (Etat) -> Unit) {
 
     demande?.let { d ->
         val gratuit = e.gratuit(d)
+        val pose = e.conges.any { d in e.jours(it) }
+        // Non / Fermer : le jour reste utilisable pour poser ou supprimer un congé.
+        fun fermer() {
+            val s = debut
+            if (s != null && fin == null && d > s) fin = d
+            else { effacer(); debut = d; if (pose) fin = d }
+            demande = null
+        }
         AlertDialog(
             onDismissRequest = { demande = null },
             title = { Text(if (gratuit) "Jour gratuit" else "Jour récupéré auprès de la direction ?") },
-            text = { Text("${d.jour()}, veille du ${d.plusDays(1).jour()} férié." + if (gratuit) "" else " Non : le jour reste décompté.") },
+            text = { Text("${d.jour()}, veille du ${d.plusDays(1).jour()} férié." +
+                if (!gratuit && pose) " Non : le jour reste décompté." else "") },
             confirmButton = {
                 Button({ maj(e.copy(gratuits = if (gratuit) e.gratuits - d else e.gratuits + d)); demande = null }) {
-                    Text(if (gratuit) "Recompter" else "Oui")
+                    Text(if (gratuit) "Remettre à confirmer" else "Oui")
                 }
             },
-            dismissButton = {
-                // Sélectionne le jour pour permettre de supprimer le congé.
-                OutlinedButton({ effacer(); debut = d; fin = d; demande = null }) { Text(if (gratuit) "Fermer" else "Non") }
-            })
+            dismissButton = { OutlinedButton({ fermer() }) { Text(if (gratuit) "Fermer" else "Non") } })
     }
 
     val d = debut
     if (d == null) Text("Touchez le premier jour, puis le dernier.")
     else Bloc {
         val c = Conge(d, fin ?: d, if (recup) Compteur.RECUP else Compteur.CONGE, apresMidi, midi)
-        val n = e.jours(c).values.sum()
+        val n = e.decomptes(c).values.sum()
         Text("${c.debut.fr()} au ${c.fin.fr()}", fontWeight = FontWeight.Bold)
         Choix("Sur la récupération", recup) { recup = it }
         Choix("Départ l’après-midi", apresMidi) { apresMidi = it }
@@ -281,7 +293,7 @@ private fun Calendrier(e: Etat, maj: (Etat) -> Unit) {
         Button({ maj(e.copy(conges = e.conges + c)); effacer() }, Modifier.fillMaxWidth(),
             enabled = n > 0 && e.libre(c)) { Text("Valider") }
         e.conges.filter { c.debut <= it.fin && it.debut <= c.fin }.forEach { x ->
-            OutlinedButton({ maj(e.sans(x)); effacer() }, Modifier.fillMaxWidth()) {
+            OutlinedButton({ maj(e.copy(conges = e.conges - x)); effacer() }, Modifier.fillMaxWidth()) {
                 Text("Supprimer : ${x.debut.fr()} au ${x.fin.fr()}")
             }
         }

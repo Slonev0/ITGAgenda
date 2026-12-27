@@ -40,13 +40,15 @@ class CalculTest {
         assertTrue(Etat().veilleSamediFerie(d("2027-05-07")))
         assertFalse(Etat().veilleSamediFerie(d("2027-05-14")))
     }
-    @Test fun jourGratuitPuisSupprime() {
-        val c = conge("2027-05-07")
-        val e = Etat().avec(c)
+    @Test fun jourGratuit() {
+        val e = Etat().avec(conge("2027-05-07"))
         soldes(e, 2026, 0.0, 24.0)
-        val oui = e.copy(gratuits = setOf(d("2027-05-07")))
-        soldes(oui, 2026, 0.0, 25.0)
-        assertTrue(oui.sans(c).gratuits.isEmpty())
+        soldes(e.copy(gratuits = setOf(d("2027-05-07"))), 2026, 0.0, 25.0)
+    }
+    @Test fun prisEtAVenirSurN() {
+        val e = Etat(report = 1.0).avec(conge("2026-08-03", "2026-08-07")).avec(conge("2027-02-15"))
+        egal(4.0, e.prisN(2026, d("2026-12-27")))
+        egal(1.0, e.aVenirN(2026, d("2026-12-27")))
     }
     @Test fun recuperationSeparee() {
         val e = Etat(recupAcquise = 2.0).avec(conge("2027-02-05", k = Compteur.RECUP))

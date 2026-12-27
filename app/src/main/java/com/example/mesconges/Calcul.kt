@@ -61,7 +61,7 @@ fun Etat.veilleSamediFerie(d: LocalDate) = d.plusDays(1).let { it.dayOfWeek == S
 fun Etat.gratuit(d: LocalDate) = d in gratuits && veilleSamediFerie(d)
 
 /** Jours réellement retirés du compteur. */
-fun Etat.decomptes(c: Conge) = jours(c).filterKeys { c.compteur == Compteur.RECUP || !gratuit(it) }
+fun Etat.decomptes(c: Conge) = jours(c).filterKeys { !gratuit(it) }
 private fun Etat.decompte(k: Compteur, garder: (LocalDate) -> Boolean) =
     conges.filter { it.compteur == k }.sumOf { decomptes(it).filterKeys(garder).values.sum() }
 
@@ -80,7 +80,15 @@ fun Etat.soldes(p: Int): Soldes {
 }
 
 fun Etat.soldeRecup() = recupAcquise - decompte(Compteur.RECUP) { true }
-fun Etat.sans(c: Conge) = copy(conges = conges - c, gratuits = gratuits - jours(c).keys)
+/** Jours de N déjà pris : N-1 absorbe les premiers jours de la période. */
+fun Etat.prisN(p: Int, auj: LocalDate): Double {
+    val s = soldes(p)
+    val total = decompte(Compteur.CONGE) { periode(it) == p }
+    val n1Depart = s.n1 + total - (initial(p) - s.n)
+    val passes = decompte(Compteur.CONGE) { periode(it) == p && it < auj }
+    return maxOf(passes - maxOf(n1Depart, 0.0), 0.0)
+}
+fun Etat.aVenirN(p: Int, auj: LocalDate) = initial(p) - soldes(p).n - prisN(p, auj)
 
 private fun Conge.debutDemi() = debut.toEpochDay() * 2 + if (debutApresMidi) 1 else 0
 private fun Conge.finDemi() = fin.toEpochDay() * 2 + if (finMidi) 0 else 1
