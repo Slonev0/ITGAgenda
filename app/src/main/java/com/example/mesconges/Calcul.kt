@@ -32,7 +32,8 @@ fun feries(y: Int, pentecoteTravaillee: Boolean = false): Map<LocalDate, String>
     val tous = mapOf(j(1, 1) to "Jour de l’an", p.plusDays(1) to "Lundi de Pâques", j(5, 1) to "Fête du Travail",
         j(5, 8) to "Victoire 1945", p.plusDays(39) to "Ascension", p.plusDays(50) to "Pentecôte",
         j(7, 14) to "Fête nationale", j(8, 15) to "Assomption", j(11, 1) to "Toussaint",
-        j(11, 11) to "Armistice", j(12, 25) to "Noël")
+        j(11, 11) to "Armistice", j(12, 25) to "Noël", j(12, 26) to "Saint-Etienne",
+        p.minusDays(2) to "Vendredi Saint")
     return if (pentecoteTravaillee) tous - p.plusDays(50) else tous
 }
 
